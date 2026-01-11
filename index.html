@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Matrix: Adventurer Edition</title>
+    <style>
+        :root {
+            --netflix-red: #e50914;
+            --netflix-black: #141414;
+            --tile-bg: #2f2f2f;
+            --tile-active: #ffffff;
+            --font-main: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--netflix-black);
+            color: white;
+            font-family: var(--font-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* UI Elements */
+        #game-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            color: var(--netflix-red);
+            font-size: 2.5rem;
+            letter-spacing: 2px;
+            margin: 0;
+            text-transform: uppercase;
+        }
+
+        .stats {
+            font-size: 1.2rem;
+            margin-top: 10px;
+            opacity: 0.8;
+        }
+
+        /* The Grid */
+        #grid {
+            display: grid;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .tile {
+            width: 80px;
+            height: 80px;
+            background-color: var(--tile-bg);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.3s ease;
+        }
+
+        .tile:hover {
+            background-color: #3f3f3f;
+        }
+
+        .tile.active {
+            background-color: var(--tile-active);
+            box-shadow: 0 0 20px var(--tile-active);
+            transform: scale(0.95);
+        }
+
+        .tile.wrong {
+            background-color: var(--netflix-red);
+            animation: shake 0.4s;
+        }
+
+        /* Animations */
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-5px);
+            }
+
+            75% {
+                transform: translateX(5px);
+            }
+        }
+
+        /* Overlay/Start Button */
+        #message {
+            margin-top: 20px;
+            font-weight: bold;
+            height: 24px;
+        }
+
+        button {
+            background-color: var(--netflix-red);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-top: 20px;
+        }
+
+        button:hover {
+            background-color: #b20710;
+        }
+
+        /* Responsive Adjustments */
+        @media (max-width: 500px) {
+            .tile {
+                width: 65px;
+                height: 65px;
+            }
+
+            h1 {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="game-header">
+        <h1>Memory Matrix</h1>
+        <div class="stats">Level: <span id="level">1</span> | High Score: <span id="highscore">0</span></div>
+    </div>
+
+    <div id="grid"></div>
+
+    <div id="message"></div>
+    <button id="start-btn">Begin Adventure</button>
+
+    <script>
+        const grid = document.getElementById('grid');
+        const startBtn = document.getElementById('start-btn');
+        const levelDisplay = document.getElementById('level');
+        const msgDisplay = document.getElementById('message');
+
+        let sequence = [];
+        let playerSequence = [];
+        let level = 1;
+        let gridSize = 3; // Starts at 3x3
+        let isFlashing = false;
+
+        function createGrid() {
+            grid.innerHTML = '';
+            grid.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+            for (let i = 0; i < gridSize * gridSize; i++) {
+                const tile = document.createElement('div');
+                tile.classList.add('tile');
+                tile.dataset.index = i;
+                tile.addEventListener('click', () => handleTileClick(i));
+                grid.appendChild(tile);
+            }
+        }
+
+        async function playRound() {
+            isFlashing = true;
+            playerSequence = [];
+            msgDisplay.innerText = "Watch the Pattern...";
+
+            // Generate sequence based on level
+            sequence = [];
+            for (let i = 0; i < level + 2; i++) {
+                sequence.push(Math.floor(Math.random() * (gridSize * gridSize)));
+            }
+
+            // Flash sequence
+            for (const index of sequence) {
+                await new Promise(r => setTimeout(r, 600));
+                flashTile(index);
+            }
+
+            await new Promise(r => setTimeout(r, 400));
+            isFlashing = false;
+            msgDisplay.innerText = "Your Turn, Adventurer!";
+        }
+
+        function flashTile(index) {
+            const tile = grid.children[index];
+            tile.classList.add('active');
+            setTimeout(() => tile.classList.remove('active'), 400);
+        }
+
+        function handleTileClick(index) {
+            if (isFlashing) return;
+
+            const expected = sequence[playerSequence.length];
+            if (index === expected) {
+                flashTile(index);
+                playerSequence.push(index);
+
+                if (playerSequence.length === sequence.length) {
+                    level++;
+                    levelDisplay.innerText = level;
+                    if (level % 3 === 0 && gridSize < 6) gridSize++; // Increase grid size every 3 levels
+                    msgDisplay.innerText = "Success! Deeper into the ruins...";
+                    setTimeout(() => {
+                        createGrid();
+                        playRound();
+                    }, 1000);
+                }
+            } else {
+                gameOver();
+            }
+        }
+
+        function gameOver() {
+            msgDisplay.innerText = "The trap was sprung! Game Over.";
+            grid.children[sequence[playerSequence.length]].classList.add('wrong');
+            level = 1;
+            gridSize = 3;
+            startBtn.style.display = 'block';
+            startBtn.innerText = "Try Again";
+        }
+
+        startBtn.addEventListener('click', () => {
+            startBtn.style.display = 'none';
+            levelDisplay.innerText = level;
+            createGrid();
+            playRound();
+        });
+
+        createGrid();
+    </script>
+</body>
+
+</html>
